@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>SASUKE TYPING RPG GOD</title>
+
+<style>
+body{
+margin:0;
+font-family:sans-serif;
+background:linear-gradient(135deg,#00c6ff,#0072ff);
+color:white;
+text-align:center;
+overflow:hidden;
+}
+h1{margin:10px;}
+
+.menu{
+display:grid;
+grid-template-columns:repeat(3,1fr);
+gap:8px;
+padding:10px;
+}
+
+.btn{
+padding:12px;
+border-radius:10px;
+background:rgba(255,255,255,0.2);
+}
+
+#content{min-height:60px}
+
+canvas{
+background:#fff;
+border-radius:10px;
+box-shadow:0 0 15px rgba(0,0,0,0.5);
+}
+</style>
+</head>
+
+<body>
+
+<h1>🔥 SASUKE TYPING RPG 🔥</h1>
+
+<div class="menu">
+<div class="btn" onclick="show('home')">🏠</div>
+<div class="btn" onclick="show('story')">📖</div>
+<div class="btn" onclick="show('status')">📊</div>
+<div class="btn" onclick="show('gacha')">🎲</div>
+<div class="btn" onclick="show('char')">👤</div>
+<div class="btn" onclick="show('rank')">🏆</div>
+</div>
+
+<div id="content"></div>
+<canvas id="game" width="420" height="220"></canvas>
+
+<script>
+
+// ===== セーブ =====
+let save = JSON.parse(localStorage.getItem("save")||"null")
+if(!save){
+save={power:1,speed:1,typing:1,score:0}
+}
+
+function saveData(){
+localStorage.setItem("save",JSON.stringify(save))
+}
+
+// ===== 音 =====
+let ctxAudio = new (window.AudioContext||window.webkitAudioContext)()
+function beep(freq){
+let o=ctxAudio.createOscillator()
+let g=ctxAudio.createGain()
+o.connect(g); g.connect(ctxAudio.destination)
+o.frequency.value=freq
+o.start()
+g.gain.exponentialRampToValueAtTime(0.0001, ctxAudio.currentTime+0.2)
+}
+
+// ===== 状態 =====
+let playerX=50, y=150, vy=0
+let input=""
+let word="sasuke"
+let obstacles=[]
+let combo=0
+let stage=1
+let character="normal"
+let gameRunning=false
+
+// ===== メニュー =====
+function show(m){
+if(m==="home") content.innerHTML="最強の忍者を目指せ🔥"
+if(m==="story") content.innerHTML=`<button onclick="startGame()">▶開始</button>`
+if(m==="status") content.innerHTML=`腕:${save.power} 速:${save.speed} 指:${save.typing}`
+if(m==="gacha") content.innerHTML=`<button onclick="gacha()">ガチャ</button>`
+if(m==="char"){
+content.innerHTML=`
+<button onclick="setChar('normal')">🥷バランス</button>
+<button onclick="setChar('speed')">⚡スピード</button>
+<button onclick="setChar('power')">💪パワー</button>`
+}
+if(m==="rank") content.innerHTML="Score:"+save.score
+}
+
+function setChar(c){
+character=c
+}
+
+// ===== ガチャ =====
+function gacha(){
+let r=Math.random()
+if(r<0.7){save.typing++; alert("指+1")}
+else if(r<0.95){save.speed++; alert("速+1✨")}
+else{save.power+=2; alert("🔥腕+2🔥")}
+saveData()
+}
+
+// ===== ゲーム開始 =====
+function startGame(){
+playerX=50
+stage=1
+combo=0
+gameRunning=true
+spawn()
+comment("開幕！！")
+}
+
+// ===== 障害物 =====
+function spawn(){
+obstacles=[]
+for(let i=0;i<3;i++){
+obstacles.push({x:300+i*150,y:150,w:20,h:20})
+}
+}
+
+// ===== 実況 =====
+function comment(t){
+content.innerHTML="🎤 "+t
+}
+
+// ===== 入力 =====
+document.addEventListener("keydown",e=>{
+if(!gameRunning) return
+
+if(e.key==="Enter"){
+
+if(input===word){
+playerX+=30
+vy = -10 - save.power
+combo++
+beep(800)
+flash("white")
+
+if(combo>5) comment("止まらない！！")
+}else{
+combo=0
+flash("red")
+beep(200)
+}
+
+input=""
+}else{
+input+=e.key
+if(input.length>10) input=""
+}
+})
+
+// ===== エフェクト =====
+function flash(color){
+document.body.style.background=color
+setTimeout(()=>{
+document.body.style.background="linear-gradient(135deg,#00c6ff,#0072ff)"
+},50)
+}
+
+// ===== 当たり判定 =====
+function hitCheck(){
+for(let o of obstacles){
+if(playerX>o.x-10 && playerX<o.x+o.w && y>o.y-10){
+gameOver()
+}
+}
+}
+
+// ===== ゲームオーバー =====
+function gameOver(){
+comment("脱落！！")
+beep(100)
+gameRunning=false
+save.score+=combo
+saveData()
+setTimeout(startGame,1000)
+}
+
+// ===== 描画 =====
+let ctx=game.getContext("2d")
+
+function draw(){
+
+ctx.clearRect(0,0,420,220)
+
+// 地面
+ctx.fillStyle="#333"
+ctx.fillRect(0,170,420,50)
+
+// プレイヤー
+ctx.fillStyle="black"
+ctx.beginPath()
+ctx.arc(playerX,y,8,0,Math.PI*2)
+ctx.fill()
+
+// 重力
+vy+=0.5
+y+=vy
+if(y>150){y=150;vy=0}
+
+// 障害物
+ctx.fillStyle="red"
+obstacles.forEach(o=>{
+o.x -= 2 + save.speed*0.3
+ctx.fillRect(o.x,o.y,o.w,o.h)
+
+if(o.x<0){
+o.x=420+Math.random()*200
+}
+})
+
+// 判定
+if(gameRunning) hitCheck()
+
+// UI
+ctx.fillStyle="black"
+ctx.fillText("入力:"+input,10,20)
+ctx.fillText("COMBO:"+combo,150,20)
+ctx.fillText("Score:"+save.score,300,20)
+ctx.fillText("お題:"+word,10,40)
+
+// ゴール
+if(playerX>380){
+stage++
+playerX=50
+spawn()
+comment("ステージ"+stage+"へ！！")
+}
+
+requestAnimationFrame(draw)
+}
+draw()
+
+show("home")
+
+</script>
+
+</body>
+</html>
